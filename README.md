@@ -86,17 +86,18 @@ KSC supports **Keycloak 26.0 and later**. Since 26.0, Keycloak ships new
 features and API changes in minor releases (roughly quarterly), so support is
 defined per minor version line, not per major version.
 
-| Line | Tested version | Why |
-|---|---|---|
-| latest | 26.8.2 | newest Keycloak release (the only line upstream maintains) |
-| 26.6 | 26.6.4 | current Red Hat build of Keycloak stream |
-| 26.4 | 26.4.7 | previous Red Hat build of Keycloak stream, widely deployed |
-| 26.0 | 26.0.8 | lower bound, so "26.0 and later" is tested, not assumed |
+| Line | Why it is tested |
+|---|---|
+| latest | newest Keycloak release (the only line upstream maintains) |
+| 26.6 | current Red Hat build of Keycloak stream |
+| 26.4 | previous Red Hat build of Keycloak stream, widely deployed |
+| 26.0 | lower bound, so "26.0 and later" is tested, not assumed |
 
-Versions between tested lines (26.1–26.7) are supported without being tested
-individually. Keycloak 25 and older are not supported. KSC still reads
-subgroups the way Keycloak 22 and older return them, but that is not tested
-against a real server.
+The exact patch version of each line is the `FROM` line in
+`test/keycloak/<line>/Dockerfile`. Versions between tested lines are
+supported without being tested individually. Keycloak 25 and older are not
+supported. KSC still reads subgroups the way Keycloak 22 and older return
+them, but that is not tested against a real server.
 
 **How it stays current.** Each line has its own
 `test/keycloak/<line>/Dockerfile`. The CI `integration` job runs KSC against
@@ -108,12 +109,9 @@ every line in parallel. Dependabot keeps them up to date:
   KSC still reads users, groups and memberships correctly. A red check means
   something changed that KSC needs to handle.
 
-**Maintaining the catalog by hand.** When `latest` moves to a new minor
-version, decide whether the previous one becomes a pinned line: keep it if
-Red Hat ships it as a supported stream (so far the even minors), otherwise
-let it go. When Red Hat ends support for a stream, delete its folder, its
-matrix entry in [.github/workflows/ci.yml](.github/workflows/ci.yml) and its
-row above.
+Adding and retiring lines is done by hand. See
+[A new Keycloak version is out](CONTRIBUTING.md#a-new-keycloak-version-is-out)
+and [Add or retire a Keycloak version line](CONTRIBUTING.md#add-or-retire-a-keycloak-version-line).
 
 ## Connectors
 
@@ -145,46 +143,36 @@ For Outline without SCIM. It uses the RPC API (`users.list`, `users.suspend`,
   It refuses to suspend the API key owner; put that account in `users.ignore`.
 - Group names and memberships are synced. Roles (admin/member/viewer) are not.
 
-## Adding a connector
+A target without SCIM needs its own connector. Writing one is a package and
+one line of registration. See
+[Add a connector](CONTRIBUTING.md#add-a-connector).
 
-1. Create `internal/connector/<name>/` and implement `connector.Connector`
-   (`internal/connector/connector.go`). Connectors are thin CRUD adapters
-   with no sync logic. Declare what the target can't do in `Capabilities()`.
-2. Read connector-specific settings through `Settings.DecodeOptions` into
-   your own options struct. Unknown keys fail.
-3. Register the factory in the `connectors` map in `cmd/ksc/main.go`.
+## Written by AI
 
-## Layout
+All code and documentation in this repository were written by AI, with a
+human deciding what to build. Reviews are done with AI as well. What counts
+is that KSC works: the tests and the integration test against real Keycloak
+versions are how that is checked, not the authorship.
 
-| Path | Contents |
-|---|---|
-| `cmd/ksc` | CLI, config wiring, connector registry |
-| `internal/model` | neutral user/group model |
-| `internal/keycloak` | Keycloak Admin REST reader |
-| `internal/engine` | diff (`Diff`, pure) and apply |
-| `internal/connector` | connector interface; `scim/`, `outline/` implementations |
-| `internal/config` | `ksc.yaml` loading and validation |
-| `internal/httpx` | shared JSON HTTP helper (retries 429/503 only) |
-| `test/keycloak/<line>` | one Keycloak image per supported version line |
+## Development and contributing
 
-## Development
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers:
+
+- the principles a change has to fit (KSC only reads Keycloak, behaves the
+  same for every realm, keeps sync logic out of connectors);
+- local setup, the code layout and the test layers;
+- running the integration test against a real Keycloak;
+- which contributions help most, and which won't be accepted;
+- step-by-step recipes: adding a connector, handling a SCIM provider quirk,
+  reacting to a new Keycloak release, adding or retiring a version line,
+  changing engine behaviour;
+- how to report a bug, and the pull request checklist.
+
+Quick start:
 
 ```bash
 go test ./...
 ```
-
-Integration test against a real Keycloak (needs Docker). Pick a line from
-`test/keycloak/` (`latest`, `26.6`, `26.4`, `26.0`):
-
-```bash
-docker build -t ksc-it-keycloak test/keycloak/latest
-docker run -d --rm --name ksc-it-keycloak -p 18080:8080 ksc-it-keycloak
-KSC_IT_KEYCLOAK_URL=http://localhost:18080 go test -tags integration -count=1 ./internal/keycloak/
-docker stop ksc-it-keycloak
-```
-
-The test creates its own realm `ksc-it` with a service-account client, 120
-users and nested groups, then reads them back the way KSC does.
 
 ## License
 
