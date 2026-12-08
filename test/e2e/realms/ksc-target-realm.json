@@ -1,0 +1,35 @@
+{
+  "realm": "ksc-target",
+  "enabled": true,
+  "scimApiEnabled": true,
+  "clients": [
+    {
+      "clientId": "ksc",
+      "name": "KSC (provisions users and groups over SCIM)",
+      "publicClient": false,
+      "secret": "e2e-target-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "scim-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:18080/realms/ksc-target/scim/v2",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-ksc",
+      "enabled": true,
+      "serviceAccountClientId": "ksc",
+      "clientRoles": { "realm-management": ["manage-users", "view-users", "query-groups"] }
+    }
+  ]
+}

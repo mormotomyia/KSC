@@ -62,7 +62,8 @@ Start every new target with `-dry-run`.
 ### Docker image
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) checks formatting,
-vets and tests every push and pull request, and runs the integration test
+vets and tests every push and pull request, runs the end-to-end test
+against a real SCIM server, and runs the integration test
 against a real Keycloak. Pushes to `main` and `v*` tags
 publish `ghcr.io/mormotomyia/ksc` (tags: `main`, `sha-<commit>`, and
 `1.2.3` / `1.2` for a `v1.2.3` tag). Pull requests only build the image.
@@ -118,7 +119,13 @@ and [Add or retire a Keycloak version line](CONTRIBUTING.md#add-or-retire-a-keyc
 ### `scim`
 
 A generic SCIM 2.0 client. It creates, updates and deactivates users and
-manages groups via `PATCH`. It writes `externalId` = Keycloak user ID.
+manages groups via `PATCH`. It writes `externalId` = Keycloak user ID. It
+asks for group members explicitly (`attributes=displayName,members`),
+because some providers leave them out otherwise.
+
+**Worked example:** [test/e2e](test/e2e/README.md) syncs one Keycloak realm
+into another through Keycloak's own SCIM API. It is a complete, runnable
+setup (realms, KSC config, OAuth2) and is the end-to-end test in CI.
 
 Options for target quirks:
 
@@ -128,9 +135,25 @@ Options for target quirks:
 | `deactivate` | `suspend` (`PATCH active=false`), `delete` | `suspend` |
 | `userUpdate` | `put`, `patch` | `put` |
 
-Known gap: some providers (e.g. AWS IAM Identity Center) do not return group
-members from `GET /Groups`. That needs another option once such a target is
-added.
+Known gap: some providers (reportedly AWS IAM Identity Center) do not return
+group members from `GET /Groups` at all, not even when asked. That needs
+another option once such a target is added.
+
+### Authentication
+
+Each target uses exactly one of:
+
+| Setting | Use for |
+|---|---|
+| `tokenEnv: NAME` | a fixed bearer token or API key in environment variable `NAME` |
+| `oauth2: {tokenUrl, clientId, clientSecretEnv, scope}` | targets with short-lived tokens. KSC fetches tokens with the client-credentials grant and renews them 30 seconds before they expire. `scope` is optional. |
+
+```yaml
+    oauth2:
+      tokenUrl: https://sso.example.com/realms/app/protocol/openid-connect/token
+      clientId: ksc
+      clientSecretEnv: KSC_APP_CLIENT_SECRET
+```
 
 ### `outline`
 
@@ -151,8 +174,9 @@ one line of registration. See
 
 All code and documentation in this repository were written by AI, with a
 human deciding what to build. Reviews are done with AI as well. What counts
-is that KSC works: the tests and the integration test against real Keycloak
-versions are how that is checked, not the authorship.
+is that KSC works: the tests, the integration test against real Keycloak
+versions and the end-to-end test against a real SCIM server are how that is
+checked, not the authorship.
 
 ## Development and contributing
 

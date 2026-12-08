@@ -1,0 +1,59 @@
+{
+  "realm": "ksc-source",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "ksc",
+      "name": "KSC (reads users and groups)",
+      "publicClient": false,
+      "secret": "e2e-source-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email", "kc-admin-api"]
+    }
+  ],
+  "groups": [
+    { "name": "target-access" },
+    {
+      "name": "teams",
+      "subGroups": [
+        { "name": "app-design" },
+        { "name": "app-ops" }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-ksc",
+      "enabled": true,
+      "serviceAccountClientId": "ksc",
+      "clientRoles": { "realm-management": ["view-users", "query-groups"] }
+    },
+    {
+      "username": "ann", "email": "ann@example.com", "firstName": "Ann", "lastName": "Lee",
+      "enabled": true, "emailVerified": true,
+      "groups": ["/target-access", "/teams/app-design"]
+    },
+    {
+      "username": "bob", "email": "bob@example.com", "firstName": "Bob", "lastName": "Marsh",
+      "enabled": true, "emailVerified": true,
+      "groups": ["/target-access", "/teams/app-design", "/teams/app-ops"]
+    },
+    {
+      "username": "cara", "email": "cara@example.com", "firstName": "Cara", "lastName": "Diaz",
+      "enabled": true, "emailVerified": true,
+      "groups": ["/target-access", "/teams/app-ops"]
+    },
+    {
+      "username": "dave", "email": "dave@example.com", "firstName": "Dave", "lastName": "Out",
+      "enabled": true, "emailVerified": true,
+      "groups": ["/teams/app-design"]
+    },
+    {
+      "username": "eve", "email": "eve@example.com", "firstName": "Eve", "lastName": "Gone",
+      "enabled": false, "emailVerified": true,
+      "groups": ["/target-access"]
+    }
+  ]
+}

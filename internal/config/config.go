@@ -24,13 +24,25 @@ type Keycloak struct {
 }
 
 type Target struct {
-	Name     string      `yaml:"name"`
-	Type     string      `yaml:"type"` // connector type, e.g. scim or outline
-	URL      string      `yaml:"url"`
+	Name string `yaml:"name"`
+	Type string `yaml:"type"` // connector type, e.g. scim or outline
+	URL  string `yaml:"url"`
+	// Authentication: exactly one of TokenEnv (a fixed bearer token, e.g.
+	// an API key) or OAuth2 (tokens fetched with client credentials).
 	TokenEnv string      `yaml:"tokenEnv"`
+	OAuth2   *OAuth2     `yaml:"oauth2"`
 	Users    UserScope   `yaml:"users"`
 	Groups   *GroupScope `yaml:"groups"`  // nil: groups are not synced
 	Options  yaml.Node   `yaml:"options"` // connector-specific, decoded by the connector
+}
+
+// OAuth2 fetches bearer tokens with the client-credentials grant and renews
+// them before they expire.
+type OAuth2 struct {
+	TokenURL        string `yaml:"tokenUrl"`
+	ClientID        string `yaml:"clientId"`
+	ClientSecretEnv string `yaml:"clientSecretEnv"`
+	Scope           string `yaml:"scope"` // optional
 }
 
 type UserScope struct {
@@ -88,8 +100,16 @@ func (c *Config) validate() error {
 			errs = append(errs, fmt.Errorf("targets[%d]: duplicate name %q", i, t.Name))
 		}
 		seen[t.Name] = true
-		if t.Type == "" || t.URL == "" || t.TokenEnv == "" {
-			errs = append(errs, fmt.Errorf("target %q: type, url and tokenEnv are required", t.Name))
+		if t.Type == "" || t.URL == "" {
+			errs = append(errs, fmt.Errorf("target %q: type and url are required", t.Name))
+		}
+		switch {
+		case t.TokenEnv == "" && t.OAuth2 == nil:
+			errs = append(errs, fmt.Errorf("target %q: set tokenEnv or oauth2", t.Name))
+		case t.TokenEnv != "" && t.OAuth2 != nil:
+			errs = append(errs, fmt.Errorf("target %q: set either tokenEnv or oauth2, not both", t.Name))
+		case t.OAuth2 != nil && (t.OAuth2.TokenURL == "" || t.OAuth2.ClientID == "" || t.OAuth2.ClientSecretEnv == ""):
+			errs = append(errs, fmt.Errorf("target %q: oauth2 needs tokenUrl, clientId and clientSecretEnv", t.Name))
 		}
 	}
 	return errors.Join(errs...)

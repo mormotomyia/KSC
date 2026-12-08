@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"ksc/internal/auth"
 	"ksc/internal/connector"
 	"ksc/internal/model"
 )
@@ -30,8 +31,18 @@ func newServer(t *testing.T, rec *recorder) *httptest.Server {
 		}
 		fmt.Fprint(w, `{"totalResults":2,"Resources":[{"id":"b","userName":"bob@x.io","active":false}]}`)
 	})
+	// Like Keycloak: members only when requested, and naming attributes
+	// drops the ones not named.
 	mux.HandleFunc("GET /scim/v2/Groups", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"totalResults":1,"Resources":[{"id":"g","displayName":"design","members":[{"value":"a"}]}]}`)
+		attrs := "," + r.URL.Query().Get("attributes") + ","
+		g := map[string]any{"id": "g"}
+		if attrs == ",," || strings.Contains(attrs, ",displayName,") {
+			g["displayName"] = "design"
+		}
+		if strings.Contains(attrs, ",members,") {
+			g["members"] = []map[string]string{{"value": "a"}}
+		}
+		json.NewEncoder(w).Encode(map[string]any{"totalResults": 1, "Resources": []any{g}})
 	})
 	record := func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer tok" || r.Header.Get("Content-Type") != "application/scim+json" {
@@ -55,7 +66,7 @@ func newServer(t *testing.T, rec *recorder) *httptest.Server {
 
 func newConn(t *testing.T, srv *httptest.Server, opts map[string]string) connector.Connector {
 	t.Helper()
-	c, err := New(connector.Settings{URL: srv.URL + "/scim/v2/", Token: "tok", HTTP: srv.Client(),
+	c, err := New(connector.Settings{URL: srv.URL + "/scim/v2/", Auth: auth.Static("tok"), HTTP: srv.Client(),
 		DecodeOptions: func(v any) error {
 			data, _ := json.Marshal(opts)
 			return json.Unmarshal(data, v)
@@ -64,6 +75,17 @@ func newConn(t *testing.T, srv *httptest.Server, opts map[string]string) connect
 		t.Fatal(err)
 	}
 	return c
+}
+
+func TestListGroupsRequestsMembersExplicitly(t *testing.T) {
+	c := newConn(t, newServer(t, &recorder{}), nil)
+	groups, err := c.ListGroups(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || groups[0].Name != "design" || strings.Join(groups[0].Members, ",") != "a" {
+		t.Errorf("groups: %+v", groups)
+	}
 }
 
 func TestListUsersPagesAndReadsPrimaryEmail(t *testing.T) {

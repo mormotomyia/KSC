@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 
+	"ksc/internal/auth"
 	"ksc/internal/connector"
 	"ksc/internal/httpx"
 	"ksc/internal/model"
@@ -36,10 +37,10 @@ type Options struct {
 }
 
 type Connector struct {
-	base  string
-	token string
-	http  *http.Client
-	opt   Options
+	base string
+	auth auth.TokenSource
+	http *http.Client
+	opt  Options
 }
 
 // New is the connector.Factory for type "scim".
@@ -57,7 +58,7 @@ func New(s connector.Settings) (connector.Connector, error) {
 	if opt.UserUpdate != "put" && opt.UserUpdate != "patch" {
 		return nil, fmt.Errorf("scim: options.userUpdate must be put or patch, got %q", opt.UserUpdate)
 	}
-	return &Connector{base: strings.TrimRight(s.URL, "/"), token: s.Token, http: s.HTTP, opt: opt}, nil
+	return &Connector{base: strings.TrimRight(s.URL, "/"), auth: s.Auth, http: s.HTTP, opt: opt}, nil
 }
 
 func (c *Connector) Capabilities() connector.Capabilities {
@@ -129,17 +130,25 @@ type patch struct {
 func newPatch(ops ...patchOp) patch { return patch{Schemas: []string{schemaPatchOp}, Operations: ops} }
 
 func (c *Connector) do(ctx context.Context, method, path string, body, out any) error {
+	token, err := c.auth.Token(ctx)
+	if err != nil {
+		return fmt.Errorf("scim: get token: %w", err)
+	}
 	return httpx.Do(ctx, c.http, httpx.Request{
 		Method: method, URL: c.base + path, Body: body, Out: out,
-		Bearer: c.token, ContentType: "application/scim+json",
+		Bearer: token, ContentType: "application/scim+json",
 	})
 }
 
-func list[T any](ctx context.Context, c *Connector, path string) ([]T, error) {
+// list pages through a resource type. extra is added to every page request.
+func list[T any](ctx context.Context, c *Connector, path string, extra url.Values) ([]T, error) {
 	var all []T
 	for start := 1; ; {
 		var page listResponse[T]
 		q := url.Values{"startIndex": {fmt.Sprint(start)}, "count": {fmt.Sprint(pageSize)}}
+		for k, v := range extra {
+			q[k] = v
+		}
 		if err := c.do(ctx, http.MethodGet, path+"?"+q.Encode(), nil, &page); err != nil {
 			return nil, err
 		}
@@ -170,7 +179,7 @@ func (c *Connector) toSCIM(u model.User) user {
 // --- users ------------------------------------------------------------------
 
 func (c *Connector) ListUsers(ctx context.Context) ([]connector.User, error) {
-	users, err := list[user](ctx, c, "/Users")
+	users, err := list[user](ctx, c, "/Users", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +241,10 @@ func (c *Connector) SetUserActive(ctx context.Context, id string, active bool) e
 // --- groups -----------------------------------------------------------------
 
 func (c *Connector) ListGroups(ctx context.Context) ([]connector.Group, error) {
-	groups, err := list[group](ctx, c, "/Groups")
+	// Ask for members explicitly (RFC 7644 §3.9). Some providers, Keycloak
+	// among them, leave members out of the list unless they are requested.
+	// Naming one attribute drops the others, so displayName is named too.
+	groups, err := list[group](ctx, c, "/Groups", url.Values{"attributes": {"displayName,members"}})
 	if err != nil {
 		return nil, err
 	}

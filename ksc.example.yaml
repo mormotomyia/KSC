@@ -27,7 +27,12 @@ targets:
   - name: some-saas
     type: scim
     url: https://api.example.com/scim/v2
-    tokenEnv: KSC_SAAS_SCIM_TOKEN
+    tokenEnv: KSC_SAAS_SCIM_TOKEN    # fixed token; for short-lived tokens use instead:
+    # oauth2:
+    #   tokenUrl: https://api.example.com/oauth/token
+    #   clientId: ksc
+    #   clientSecretEnv: KSC_SAAS_CLIENT_SECRET
+    #   scope: scim                  # optional
     users:
       group: saas-users
     groups:

@@ -1,0 +1,34 @@
+# A complete, working KSC configuration: Keycloak realm ksc-source is synced
+# into realm ksc-target through Keycloak's SCIM API (Keycloak >= 26.8).
+# The end-to-end test runs exactly this file; see README.md next to it.
+#
+# Secrets come from the environment:
+#   KSC_E2E_SOURCE_SECRET=e2e-source-secret
+#   KSC_E2E_TARGET_SECRET=e2e-target-secret
+
+keycloak:
+  url: http://localhost:18080
+  realm: ksc-source
+  clientId: ksc
+  clientSecretEnv: KSC_E2E_SOURCE_SECRET
+
+targets:
+  - name: keycloak-scim
+    type: scim
+    url: http://localhost:18080/realms/ksc-target/scim/v2
+    # Keycloak issues short-lived tokens (5 minutes), so KSC fetches and
+    # renews them itself instead of using a fixed token.
+    oauth2:
+      tokenUrl: http://localhost:18080/realms/ksc-target/protocol/openid-connect/token
+      clientId: ksc
+      clientSecretEnv: KSC_E2E_TARGET_SECRET
+    users:
+      group: target-access     # only members of this source group are provisioned
+      deactivateMissing: false
+    groups:
+      prefix: app-             # source groups app-design, app-ops ...
+      stripPrefix: true        # ... become target groups design, ops
+    options:
+      userName: email
+      deactivate: suspend      # disabled users get active=false
+      userUpdate: put

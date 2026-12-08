@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"ksc/internal/auth"
 	"ksc/internal/connector"
 )
 
@@ -60,7 +61,7 @@ func newConn(t *testing.T) (connector.Connector, *fakeOutline) {
 	f := &fakeOutline{}
 	srv := httptest.NewServer(f.handler(t))
 	t.Cleanup(srv.Close)
-	c, err := New(connector.Settings{URL: srv.URL, Token: "tok", HTTP: srv.Client(), DecodeOptions: func(any) error { return nil }})
+	c, err := New(connector.Settings{URL: srv.URL, Auth: auth.Static("tok"), HTTP: srv.Client(), DecodeOptions: func(any) error { return nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 
+	"ksc/internal/auth"
 	"ksc/internal/httpx"
 	"ksc/internal/model"
 )
@@ -25,15 +26,25 @@ type Client struct {
 	ClientID     string
 	ClientSecret string
 	HTTP         *http.Client
+
+	tokens *auth.ClientCredentials // created on first Read, cached across runs
 }
 
 // Read loads all users, all groups (including subgroups) and their direct members.
 func (c *Client) Read(ctx context.Context) (model.Directory, error) {
-	token, err := c.token(ctx)
-	if err != nil {
+	if c.tokens == nil {
+		c.tokens = &auth.ClientCredentials{
+			TokenURL:     c.base() + "/realms/" + url.PathEscape(c.Realm) + "/protocol/openid-connect/token",
+			ClientID:     c.ClientID,
+			ClientSecret: c.ClientSecret,
+			HTTP:         c.HTTP,
+		}
+	}
+	// Fail early with a clear message if the client credentials are wrong.
+	if _, err := c.tokens.Token(ctx); err != nil {
 		return model.Directory{}, fmt.Errorf("keycloak token: %w", err)
 	}
-	r := reader{c: c, token: token}
+	r := reader{c: c}
 
 	users, err := r.users(ctx)
 	if err != nil {
@@ -46,35 +57,10 @@ func (c *Client) Read(ctx context.Context) (model.Directory, error) {
 	return model.Directory{Users: users, Groups: groups}, nil
 }
 
-func (c *Client) token(ctx context.Context) (string, error) {
-	form := url.Values{
-		"grant_type":    {"client_credentials"},
-		"client_id":     {c.ClientID},
-		"client_secret": {c.ClientSecret},
-	}
-	var out struct {
-		AccessToken string `json:"access_token"`
-	}
-	err := httpx.Do(ctx, c.HTTP, httpx.Request{
-		Method: http.MethodPost,
-		URL:    c.base() + "/realms/" + url.PathEscape(c.Realm) + "/protocol/openid-connect/token",
-		Form:   []byte(form.Encode()),
-		Out:    &out,
-	})
-	if err != nil {
-		return "", err
-	}
-	if out.AccessToken == "" {
-		return "", fmt.Errorf("no access_token in response")
-	}
-	return out.AccessToken, nil
-}
-
 func (c *Client) base() string { return strings.TrimRight(c.BaseURL, "/") }
 
 type reader struct {
-	c     *Client
-	token string
+	c *Client
 }
 
 // errNoAdminScope explains the most likely cause of a 401 from the Admin API.
@@ -82,10 +68,14 @@ const errNoAdminScope = "Keycloak rejected the token: since Keycloak 26.8 the cl
 	"kc-admin-api client scope (Clients > ksc > Client scopes > Add client scope > kc-admin-api, as Default)"
 
 func (r reader) get(ctx context.Context, path string, query url.Values, out any) error {
-	err := httpx.Do(ctx, r.c.HTTP, httpx.Request{
+	token, err := r.c.tokens.Token(ctx)
+	if err != nil {
+		return fmt.Errorf("keycloak token: %w", err)
+	}
+	err = httpx.Do(ctx, r.c.HTTP, httpx.Request{
 		Method: http.MethodGet,
 		URL:    r.c.base() + "/admin/realms/" + url.PathEscape(r.c.Realm) + path + "?" + query.Encode(),
-		Bearer: r.token,
+		Bearer: token,
 		Out:    out,
 	})
 	var se *httpx.StatusError

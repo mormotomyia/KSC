@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"ksc/internal/auth"
 	"ksc/internal/config"
 	"ksc/internal/connector"
 	"ksc/internal/connector/outline"
@@ -105,11 +106,22 @@ func build(t config.Target, httpClient *http.Client) (target, error) {
 	if !ok {
 		return target{}, fmt.Errorf("target %q: unknown type %q", t.Name, t.Type)
 	}
-	token, err := config.Env(t.TokenEnv)
-	if err != nil {
-		return target{}, fmt.Errorf("target %q: %w", t.Name, err)
+	var tokens auth.TokenSource
+	if t.OAuth2 != nil {
+		secret, err := config.Env(t.OAuth2.ClientSecretEnv)
+		if err != nil {
+			return target{}, fmt.Errorf("target %q: %w", t.Name, err)
+		}
+		tokens = &auth.ClientCredentials{TokenURL: t.OAuth2.TokenURL, ClientID: t.OAuth2.ClientID,
+			ClientSecret: secret, Scope: t.OAuth2.Scope, HTTP: httpClient}
+	} else {
+		token, err := config.Env(t.TokenEnv)
+		if err != nil {
+			return target{}, fmt.Errorf("target %q: %w", t.Name, err)
+		}
+		tokens = auth.Static(token)
 	}
-	conn, err := factory(connector.Settings{URL: t.URL, Token: token, HTTP: httpClient, DecodeOptions: t.DecodeOptions})
+	conn, err := factory(connector.Settings{URL: t.URL, Auth: tokens, HTTP: httpClient, DecodeOptions: t.DecodeOptions})
 	if err != nil {
 		return target{}, fmt.Errorf("target %q: %w", t.Name, err)
 	}

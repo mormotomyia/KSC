@@ -1,0 +1,19 @@
+# End-to-end setup: one Keycloak with two realms.
+#
+#   ksc-source  users and groups KSC reads (Admin REST API)
+#   ksc-target  receives them through Keycloak's SCIM API (Keycloak >= 26.8)
+#
+# KSC itself runs on the host against http://localhost:18080, see
+# ksc.e2e.yaml and e2e_test.go.
+services:
+  keycloak:
+    build: ../keycloak/latest
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # Fixed public URL: the SCIM token audience in ksc-target-realm.json
+      # must match the URL KSC calls.
+      KC_HOSTNAME: http://localhost:18080
+    ports:
+      - "18080:8080"
+    volumes:
+      - ./realms:/opt/keycloak/data/import:ro

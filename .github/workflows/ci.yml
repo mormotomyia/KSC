@@ -43,8 +43,25 @@ jobs:
         env:
           KSC_IT_KEYCLOAK_URL: http://localhost:18080
 
+  # Full run of the ksc binary: Keycloak realm ksc-source -> KSC -> Keycloak
+  # realm ksc-target through its SCIM API. Uses test/keycloak/latest
+  # (SCIM needs Keycloak >= 26.8). See test/e2e/README.md.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: docker compose -f test/e2e/compose.yaml up -d --build
+      - run: go test -tags e2e -count=1 -v ./test/e2e/
+        env:
+          KSC_E2E: "1"
+      - if: failure()
+        run: docker compose -f test/e2e/compose.yaml logs keycloak
+
   image:
-    needs: [test, integration]
+    needs: [test, integration, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read

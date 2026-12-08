@@ -10,6 +10,7 @@ import (
 	"context"
 	"net/http"
 
+	"ksc/internal/auth"
 	"ksc/internal/model"
 )
 
@@ -72,9 +73,11 @@ type Connector interface {
 
 // Settings is what every connector gets from the target's configuration.
 type Settings struct {
-	URL   string
-	Token string
-	HTTP  *http.Client
+	URL string
+	// Auth yields the bearer token for each request: a fixed token
+	// (tokenEnv) or OAuth 2.0 client credentials (oauth2) from the config.
+	Auth auth.TokenSource
+	HTTP *http.Client
 	// DecodeOptions decodes the target's connector-specific `options:` block
 	// into v. It is a no-op when the block is absent.
 	DecodeOptions func(v any) error

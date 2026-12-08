@@ -34,12 +34,25 @@ func TestTyposAreRejected(t *testing.T) {
 		"unknown field":    validKeycloak + "targets:\n  - {name: a, type: scim, url: u, tokenEnv: T, grups: {}}\n",
 		"duplicate target": validKeycloak + "targets:\n  - {name: a, type: scim, url: u, tokenEnv: T}\n  - {name: a, type: scim, url: u, tokenEnv: T}\n",
 		"missing url":      validKeycloak + "targets:\n  - {name: a, type: scim, tokenEnv: T}\n",
+		"no auth":          validKeycloak + "targets:\n  - {name: a, type: scim, url: u}\n",
+		"two auths":        validKeycloak + "targets:\n  - {name: a, type: scim, url: u, tokenEnv: T, oauth2: {tokenUrl: t, clientId: c, clientSecretEnv: S}}\n",
+		"oauth2 no secret": validKeycloak + "targets:\n  - {name: a, type: scim, url: u, oauth2: {tokenUrl: t, clientId: c}}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Load(write(t, yaml)); err == nil {
 				t.Fatal("want error")
 			}
 		})
+	}
+}
+
+func TestOAuth2TargetIsValid(t *testing.T) {
+	c, err := Load(write(t, validKeycloak+"targets:\n  - {name: a, type: scim, url: u, oauth2: {tokenUrl: t, clientId: c, clientSecretEnv: S, scope: x}}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := c.Targets[0].OAuth2; o == nil || o.TokenURL != "t" || o.Scope != "x" {
+		t.Errorf("oauth2: %+v", o)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strings"
 
+	"ksc/internal/auth"
 	"ksc/internal/connector"
 	"ksc/internal/httpx"
 	"ksc/internal/model"
@@ -23,7 +24,7 @@ const pageSize = 100
 
 type Connector struct {
 	base   string
-	token  string
+	auth   auth.TokenSource
 	http   *http.Client
 	selfID string // the API key owner; never suspended
 }
@@ -34,7 +35,7 @@ func New(s connector.Settings) (connector.Connector, error) {
 	if err := s.DecodeOptions(&none); err != nil {
 		return nil, err
 	}
-	return &Connector{base: strings.TrimRight(s.URL, "/") + "/api/", token: s.Token, http: s.HTTP}, nil
+	return &Connector{base: strings.TrimRight(s.URL, "/") + "/api/", auth: s.Auth, http: s.HTTP}, nil
 }
 
 func (c *Connector) Capabilities() connector.Capabilities {
@@ -46,8 +47,12 @@ func (c *Connector) UserKey(u model.User) string { return u.Email }
 func (c *Connector) Profile(u model.User) connector.Profile { return connector.Profile{Email: u.Email} }
 
 func (c *Connector) call(ctx context.Context, method string, body, out any) error {
+	token, err := c.auth.Token(ctx)
+	if err != nil {
+		return fmt.Errorf("outline: get token: %w", err)
+	}
 	return httpx.Do(ctx, c.http, httpx.Request{
-		Method: http.MethodPost, URL: c.base + method, Body: body, Out: out, Bearer: c.token,
+		Method: http.MethodPost, URL: c.base + method, Body: body, Out: out, Bearer: token,
 	})
 }
 

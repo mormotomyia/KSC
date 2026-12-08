@@ -59,7 +59,8 @@ them, open an issue first.
 You need:
 
 - **Go**, in the version from [`go.mod`](go.mod).
-- **Docker**, only for the Keycloak integration test.
+- **Docker** (with Compose), only for the Keycloak integration test and the
+  end-to-end test.
 
 ```bash
 git clone git@github.com:mormotomyia/KSC.git
@@ -103,6 +104,7 @@ and pull request:
 |---|---|---|
 | `test` | `gofmt`, `go vet`, `go test -race ./...` | yes |
 | `integration (keycloak <line>)` | integration test against each line in `test/keycloak/` | yes, every line |
+| `e2e` | the `ksc` binary syncs one Keycloak realm into another over SCIM | yes |
 | `image` | builds the Docker image (publishes only from `main` and `v*` tags) | yes |
 
 Run the same checks locally before you open a pull request:
@@ -111,6 +113,7 @@ Run the same checks locally before you open a pull request:
 gofmt -l .                      # must print nothing
 go vet ./...
 go vet -tags integration ./...
+go vet -tags e2e ./...
 go test -race ./...
 ```
 
@@ -127,6 +130,10 @@ go test -race ./...
   integration test against a real Keycloak (below).
 - **Config**: the example config must load (`TestExampleConfigIsValid`), and
   typos must fail.
+- **End to end** (`test/e2e/`): the real `ksc` binary with a real config
+  file syncs a real Keycloak realm into a real SCIM server, Keycloak's own
+  SCIM API. This catches what the fakes can't, such as a server that leaves
+  group members out unless asked (it did).
 
 Name tests after the behaviour they check, not after the function. Don't
 rename existing tests in a pull request that changes something else.
@@ -157,6 +164,27 @@ When it fails, look at the Keycloak log first:
 docker logs ksc-it-keycloak 2>&1 | grep -E 'WARN|ERROR'
 ```
 
+### End-to-end test against a real SCIM server
+
+[`test/e2e/`](test/e2e/README.md) is both a test and a worked example. One
+Keycloak (the `latest` line) holds two realms. KSC reads `ksc-source` and
+provisions `ksc-target` through Keycloak's SCIM API, using exactly
+[`test/e2e/ksc.e2e.yaml`](test/e2e/ksc.e2e.yaml). The test runs a dry run,
+a first sync, a quiet second sync, then changes in the source (offboarding,
+new access, a group change) and checks the target after each step.
+
+```bash
+docker compose -f test/e2e/compose.yaml up -d --build
+KSC_E2E=1 go test -tags e2e -count=1 -v ./test/e2e/
+docker compose -f test/e2e/compose.yaml down
+```
+
+It recreates both realms from `test/e2e/realms/*.json` on every run. The
+compose file uses port 18080, the same as the integration test, so stop one
+before starting the other. Change the realm files or `ksc.e2e.yaml` only
+together with the expectations in `e2e_test.go` and the tables in
+`test/e2e/README.md`.
+
 ## What makes a good contribution
 
 Most useful, roughly in this order:
@@ -170,11 +198,12 @@ Most useful, roughly in this order:
    [A new Keycloak version is out](#a-new-keycloak-version-is-out).
 4. **Known gaps** that are open for contributions:
    - SCIM providers that don't return group members from `GET /Groups`
-     (e.g. AWS IAM Identity Center).
+     even when asked (reportedly AWS IAM Identity Center).
    - Outline roles (admin/member/viewer) mapped from Keycloak groups.
    - Optionally counting members of Keycloak subgroups as group members.
-   - Integration tests for connectors against real targets (e.g. Outline in
-     Docker), like the Keycloak one.
+   - End-to-end tests for more targets, like the SCIM one in `test/e2e/`.
+     The Outline connector has none yet. Outline needs Postgres, Redis and
+     a real SSO login before users exist.
 5. **Bug reports** with enough detail to reproduce. See
    [Reporting bugs](#reporting-bugs).
 
@@ -223,7 +252,9 @@ example for a non-SCIM API and
 6. **Test** with an `httptest` server: pagination, mapping of
    active/suspended users, and the exact request for every write method. Base
    the fake responses on the target's official API documentation or OpenAPI
-   spec, and link it in the package comment.
+   spec, and link it in the package comment. If the target runs in a
+   container without much effort, an end-to-end test like `test/e2e/` is
+   the strongest proof. It is welcome but not required.
 7. **Document** the connector in the README under *Connectors*: what it does,
    what it can't do, its options, and which permissions the token needs. Add
    an example target to `ksc.example.yaml`.
