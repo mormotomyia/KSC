@@ -1,0 +1,39 @@
+# KSC configuration. Secrets are never stored here: each *Env field names the
+# environment variable that holds the secret.
+
+keycloak:
+  url: https://sso.example.com
+  realm: productteams
+  clientId: ksc                      # confidential client, service account enabled,
+  clientSecretEnv: KSC_KEYCLOAK_SECRET # roles realm-management/view-users + query-groups
+
+targets:
+  # Outline community edition (no SCIM). Users appear on first SSO login;
+  # KSC manages group membership and suspends users who lose access.
+  - name: outline
+    type: outline
+    url: https://wiki.example.com
+    tokenEnv: KSC_OUTLINE_TOKEN      # API key of an Outline admin
+    users:
+      group: outline-users           # only members of this Keycloak group get access
+      deactivateMissing: false       # true: also suspend Outline users unknown to Keycloak
+      ignore:
+        - wiki-admin@example.com     # the API key owner and break-glass accounts
+    groups:
+      prefix: outline-               # Keycloak group outline-design ...
+      stripPrefix: true              # ... becomes Outline group "design"
+
+  # Any SCIM 2.0 service provider.
+  - name: some-saas
+    type: scim
+    url: https://api.example.com/scim/v2
+    tokenEnv: KSC_SAAS_SCIM_TOKEN
+    users:
+      group: saas-users
+    groups:
+      prefix: saas-
+      stripPrefix: true
+    options:
+      userName: email                # email (default) or username
+      deactivate: suspend            # suspend (default, active=false) or delete
+      userUpdate: put                # put (default) or patch
