@@ -1,0 +1,41 @@
+version: 2
+updates:
+  # Newest Keycloak: every new release (patch, minor, major) opens a pull
+  # request. That PR is the signal that Keycloak moved on; CI shows whether
+  # KSC still works with it.
+  - package-ecosystem: docker
+    directory: /test/keycloak/latest
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: "keycloak latest"
+
+  # Pinned version lines: patch releases only, so 26.4 stays 26.4.
+  - package-ecosystem: docker
+    directories:
+      - /test/keycloak/26.6
+      - /test/keycloak/26.4
+      - /test/keycloak/26.0
+    schedule:
+      interval: daily
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "keycloak line"
+
+  # Base images of the KSC image.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

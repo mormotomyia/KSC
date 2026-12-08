@@ -22,8 +22,29 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  # Reads from a real Keycloak, once per supported version line. Each line's
+  # version is pinned in test/keycloak/<line>/Dockerfile and bumped by
+  # Dependabot. See "Supported Keycloak versions" in the README.
+  integration:
+    name: integration (keycloak ${{ matrix.line }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        line: [latest, "26.6", "26.4", "26.0"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: docker build -t ksc-it-keycloak test/keycloak/${{ matrix.line }}
+      - run: docker run -d --rm -p 18080:8080 ksc-it-keycloak
+      - run: go test -tags integration -count=1 ./internal/keycloak/
+        env:
+          KSC_IT_KEYCLOAK_URL: http://localhost:18080
+
   image:
-    needs: test
+    needs: [test, integration]
     runs-on: ubuntu-latest
     permissions:
       contents: read

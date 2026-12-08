@@ -1,11 +1,13 @@
 // Package keycloak reads users and groups through the Keycloak Admin REST API.
 //
 // It authenticates with the client-credentials grant. The client's service
-// account needs the realm-management roles view-users and query-groups.
+// account needs the realm-management roles view-users and query-groups, and
+// from Keycloak 26.8 on the client needs the kc-admin-api client scope.
 package keycloak
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -75,13 +77,22 @@ type reader struct {
 	token string
 }
 
+// errNoAdminScope explains the most likely cause of a 401 from the Admin API.
+const errNoAdminScope = "Keycloak rejected the token: since Keycloak 26.8 the client needs the " +
+	"kc-admin-api client scope (Clients > ksc > Client scopes > Add client scope > kc-admin-api, as Default)"
+
 func (r reader) get(ctx context.Context, path string, query url.Values, out any) error {
-	return httpx.Do(ctx, r.c.HTTP, httpx.Request{
+	err := httpx.Do(ctx, r.c.HTTP, httpx.Request{
 		Method: http.MethodGet,
 		URL:    r.c.base() + "/admin/realms/" + url.PathEscape(r.c.Realm) + path + "?" + query.Encode(),
 		Bearer: r.token,
 		Out:    out,
 	})
+	var se *httpx.StatusError
+	if errors.As(err, &se) && se.Status == http.StatusUnauthorized {
+		return fmt.Errorf("%s: %w", errNoAdminScope, err)
+	}
+	return err
 }
 
 // paged calls fetch with first=0,100,200,… until a short page comes back.

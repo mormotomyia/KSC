@@ -7,8 +7,27 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 )
+
+func TestUnauthorizedAdminCallExplainsAdminScope(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /realms/r/protocol/openid-connect/token", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok"}`)
+	})
+	mux.HandleFunc("GET /admin/realms/r/users", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"error":"HTTP 401 Unauthorized"}`, http.StatusUnauthorized)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	c := &Client{BaseURL: srv.URL, Realm: "r", ClientID: "ksc", ClientSecret: "s", HTTP: srv.Client()}
+	_, err := c.Read(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "kc-admin-api") {
+		t.Fatalf("want hint about kc-admin-api, got %v", err)
+	}
+}
 
 func TestReadPagesUsersAndWalksNestedGroups(t *testing.T) {
 	mux := http.NewServeMux()
