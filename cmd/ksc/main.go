@@ -26,6 +26,9 @@ import (
 	"ksc/internal/keycloak"
 )
 
+// version is set at build time by release builds (-X main.version=...).
+var version = "dev"
+
 // connectors is the plug-in registry: target `type` -> factory.
 // A new connector is a new package plus one line here.
 var connectors = map[string]connector.Factory{
@@ -38,7 +41,13 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "print the plan without changing anything")
 	interval := flag.Duration("interval", 0, "repeat every interval (e.g. 15m); 0 runs once")
 	only := flag.String("target", "", "sync only the target with this name")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("ksc", version)
+		return
+	}
 
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

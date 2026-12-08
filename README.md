@@ -69,6 +69,14 @@ publish `ghcr.io/mormotomyia/ksc` (tags: `main`, `sha-<commit>`, and
 `1.2.3` / `1.2` for a `v1.2.3` tag). Pull requests only build the image.
 By default the image runs with `-config /etc/ksc/ksc.yaml -interval 15m`.
 
+### Binaries
+
+Every `v*` tag also creates a
+[GitHub release](https://github.com/mormotomyia/KSC/releases) with ready-made
+binaries for Linux, macOS and Windows (amd64 and arm64), a `checksums.txt`
+and release notes. Each archive contains `ksc`, `LICENSE`, `README.md` and
+`ksc.example.yaml`. `ksc -version` prints the version.
+
 ## Keycloak setup
 
 KSC only reads from Keycloak. Set up one client per realm:

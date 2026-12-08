@@ -16,6 +16,7 @@ done step by step.
   - [A new Keycloak version is out](#a-new-keycloak-version-is-out)
   - [Add or retire a Keycloak version line](#add-or-retire-a-keycloak-version-line)
   - [Change what the engine decides](#change-what-the-engine-decides)
+  - [Cut a release](#cut-a-release)
 - [Reporting bugs](#reporting-bugs)
 - [Pull request checklist](#pull-request-checklist)
 
@@ -360,6 +361,30 @@ situation and the action you expect.
    the exact resulting calls.
 4. Update the *Decisions the engine makes* table in the README.
 5. Anything that removes or deactivates must be opt-in through config.
+
+### Cut a release
+
+Releases are made by the maintainer by pushing a tag `vMAJOR.MINOR.PATCH`.
+Once `test`, `integration` and `e2e` pass for the tag, CI:
+
+- publishes the Docker image `ghcr.io/mormotomyia/ksc` with tags `1.2.3` and
+  `1.2` (`image` job);
+- creates the GitHub release with binaries, checksums and release notes
+  from the merged pull requests (`release` job, configured in
+  [`.goreleaser.yaml`](.goreleaser.yaml)).
+
+When you change `.goreleaser.yaml`, try it locally first. It builds
+everything into `dist/` and publishes nothing:
+
+```bash
+goreleaser release --snapshot --clean
+```
+
+Without a local GoReleaser, run it in Docker instead:
+
+```bash
+docker run --rm -v "$PWD":/src -w /src --entrypoint sh goreleaser/goreleaser:latest -c 'git config --global --add safe.directory /src && goreleaser release --snapshot --clean'
+```
 
 ## Reporting bugs
 

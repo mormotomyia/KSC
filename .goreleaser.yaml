@@ -1,0 +1,38 @@
+# Release artifacts for every v* tag, built by the `release` job in
+# .github/workflows/ci.yml. Try it locally without publishing:
+#   goreleaser release --snapshot --clean   (output in dist/)
+version: 2
+
+project_name: ksc
+
+builds:
+  - main: ./cmd/ksc
+    binary: ksc
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - ksc.example.yaml
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  # Release notes from the merged pull requests, as GitHub generates them.
+  use: github-native
+
+release:
+  footer: |
+    **Docker image:** `ghcr.io/{{ .Env.GITHUB_REPOSITORY_OWNER }}/ksc:{{ .Version }}`
