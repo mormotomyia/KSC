@@ -55,7 +55,7 @@ docker compose -f test/e2e/compose.yaml down
 | dave | `teams/app-design` | no: not in `target-access` |
 | eve (disabled) | `target-access` | no: disabled in Keycloak |
 
-`target-access` decides who gets an account (`users.group`). Groups starting
+`target-access` decides who gets an account (`users.groups`). Groups starting
 with `app-` are synced with the prefix removed (`groups.prefix`,
 `groups.stripPrefix`). The groups are nested under `teams` to show that
 subgroups are found.

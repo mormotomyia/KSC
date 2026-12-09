@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -16,7 +17,7 @@ func TestExampleConfigIsValid(t *testing.T) {
 		t.Fatalf("targets: %d", len(c.Targets))
 	}
 	outline := c.Targets[0]
-	if outline.Groups == nil || !outline.Groups.StripPrefix || outline.Users.Group != "outline-users" {
+	if outline.Groups == nil || !outline.Groups.StripPrefix || !reflect.DeepEqual(outline.Users.Groups, []string{"outline-users"}) {
 		t.Errorf("outline target: %+v", outline)
 	}
 	var opts struct {

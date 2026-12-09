@@ -137,9 +137,27 @@ func TestUserOutsideScopeGroupIsDeactivated(t *testing.T) {
 	f := &fake{}
 	f.users = []connector.User{tUser("t1", "ann@x.io", true, f, ann), tUser("t2", "bob@x.io", true, f, bob)}
 
-	_, calls := run(t, dir, f, Scope{UserGroup: "wiki-users"})
+	_, calls := run(t, dir, f, Scope{UserGroups: []string{"wiki-users"}})
 
 	assertCalls(t, calls, []string{"SetUserActive t2 false"})
+}
+
+func TestUsersOfSeveralScopeGroupsAreUnioned(t *testing.T) {
+	ann, bob, cara := kcUser("1", "ann@x.io", true), kcUser("2", "bob@x.io", true), kcUser("3", "cara@x.io", true)
+	dir := model.Directory{
+		Users: []model.User{ann, bob, cara},
+		Groups: []model.Group{
+			{ID: "g1", Name: "team-a", Members: []string{"1"}},
+			{ID: "g2", Name: "team-b", Members: []string{"2", "1"}},
+		},
+	}
+	f := &fake{}
+	f.users = []connector.User{tUser("t1", "ann@x.io", true, f, ann), tUser("t2", "bob@x.io", true, f, bob), tUser("t3", "cara@x.io", true, f, cara)}
+
+	_, calls := run(t, dir, f, Scope{UserGroups: []string{"team-a", "team-b"}})
+
+	// ann and bob are in one of the groups, cara is in neither and is deactivated.
+	assertCalls(t, calls, []string{"SetUserActive t3 false"})
 }
 
 func TestUnknownTargetUserIsLeftAloneUnlessDeactivateMissing(t *testing.T) {
@@ -214,7 +232,7 @@ func TestGroupsOutsidePrefixAndUnmanagedTargetGroupsAreIgnored(t *testing.T) {
 }
 
 func TestMissingScopeGroupIsAnError(t *testing.T) {
-	_, err := Build(context.Background(), model.Directory{}, &fake{}, Scope{UserGroup: "nope"})
+	_, err := Build(context.Background(), model.Directory{}, &fake{}, Scope{UserGroups: []string{"nope"}})
 	if err == nil {
 		t.Fatal("want error")
 	}

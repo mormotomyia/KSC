@@ -135,7 +135,7 @@ func build(t config.Target, httpClient *http.Client) (target, error) {
 		return target{}, fmt.Errorf("target %q: %w", t.Name, err)
 	}
 	scope := engine.Scope{
-		UserGroup:         t.Users.Group,
+		UserGroups:        t.Users.Groups,
 		DeactivateMissing: t.Users.DeactivateMissing,
 		Ignore:            t.Users.Ignore,
 	}

@@ -46,9 +46,10 @@ type OAuth2 struct {
 }
 
 type UserScope struct {
-	// Group limits the target to direct members of this Keycloak group
-	// (by name). Empty: all users of the realm.
-	Group string `yaml:"group"`
+	// Groups limits the target to users who are direct members of at least
+	// one of these Keycloak groups (by name). The result is the union of
+	// their direct members. Empty: all users of the realm.
+	Groups []string `yaml:"groups"`
 	// DeactivateMissing also deactivates target users that Keycloak does not
 	// know at all (e.g. deleted in Keycloak). Off by default because the
 	// target may have local accounts.

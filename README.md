@@ -40,7 +40,10 @@ There are no events to miss. A failed change is retried on the next run.
 
 Users are matched by key: email by default (SCIM `userName`, Outline `email`),
 case-insensitive. Group membership uses **direct** members of the Keycloak
-group. Members of subgroups are not included.
+group. Members of subgroups are not included. `users.groups` takes a list: the
+users in scope are the union of the direct members of all listed groups (a
+user in two of them is one user). A group listed there that does not exist in
+Keycloak is an error, so the run stops instead of deactivating everyone.
 
 ## Run
 

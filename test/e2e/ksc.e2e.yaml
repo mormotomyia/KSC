@@ -23,7 +23,7 @@ targets:
       clientId: ksc
       clientSecretEnv: KSC_E2E_TARGET_SECRET
     users:
-      group: target-access     # only members of this source group are provisioned
+      groups: [target-access]  # only members of these source groups are provisioned (union)
       deactivateMissing: false
     groups:
       prefix: app-             # source groups app-design, app-ops ...

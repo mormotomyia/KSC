@@ -18,7 +18,7 @@ import (
 
 // Scope selects which users and groups a target receives.
 type Scope struct {
-	UserGroup         string   // only direct members of this Keycloak group; "" = all users
+	UserGroups        []string // only direct members of these Keycloak groups (union); empty = all users
 	DeactivateMissing bool     // deactivate target users unknown to Keycloak
 	Ignore            []string // user keys never touched
 	SyncGroups        bool
@@ -100,22 +100,24 @@ func Diff(dir model.Directory, actualUsers []connector.User, actualGroups []conn
 
 	// Which Keycloak users are in scope for this target?
 	inScope := map[string]bool{} // Keycloak user ID
-	if scope.UserGroup == "" {
+	if len(scope.UserGroups) == 0 {
 		for _, u := range dir.Users {
 			inScope[u.ID] = true
 		}
 	} else {
-		found := false
-		for _, g := range dir.Groups {
-			if g.Name == scope.UserGroup {
-				found = true
-				for _, id := range g.Members {
-					inScope[id] = true
+		for _, name := range scope.UserGroups {
+			found := false
+			for _, g := range dir.Groups {
+				if g.Name == name {
+					found = true
+					for _, id := range g.Members {
+						inScope[id] = true
+					}
 				}
 			}
-		}
-		if !found {
-			return Plan{}, fmt.Errorf("user scope group %q not found in Keycloak", scope.UserGroup)
+			if !found {
+				return Plan{}, fmt.Errorf("user scope group %q not found in Keycloak", name)
+			}
 		}
 	}
 

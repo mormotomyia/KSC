@@ -15,7 +15,7 @@ targets:
     url: https://wiki.example.com
     tokenEnv: KSC_OUTLINE_TOKEN      # API key of an Outline admin
     users:
-      group: outline-users           # only members of this Keycloak group get access
+      groups: [outline-users]        # members of any of these Keycloak groups get access (union)
       deactivateMissing: false       # true: also suspend Outline users unknown to Keycloak
       ignore:
         - wiki-admin@example.com     # the API key owner and break-glass accounts
@@ -34,7 +34,7 @@ targets:
     #   clientSecretEnv: KSC_SAAS_CLIENT_SECRET
     #   scope: scim                  # optional
     users:
-      group: saas-users
+      groups: [saas-users]
     groups:
       prefix: saas-
       stripPrefix: true
