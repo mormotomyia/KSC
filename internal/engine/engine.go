@@ -24,6 +24,11 @@ type Scope struct {
 	SyncGroups        bool
 	GroupPrefix       string
 	StripPrefix       bool
+	// GroupAttribute selects groups that carry this Keycloak attribute (with
+	// GroupAttributeValue if set). Groups are selected by the prefix, by the
+	// attribute, or by both. With neither set, all groups are selected.
+	GroupAttribute      string
+	GroupAttributeValue string
 }
 
 type OpKind int
@@ -205,6 +210,24 @@ func Diff(dir model.Directory, actualUsers []connector.User, actualGroups []conn
 	return p, nil
 }
 
+// hasAttribute reports whether the group has the attribute, and with a value
+// set, whether one of its values equals that value.
+func hasAttribute(g model.Group, name, value string) bool {
+	values, ok := g.Attributes[name]
+	if !ok {
+		return false
+	}
+	if value == "" {
+		return true
+	}
+	for _, v := range values {
+		if v == value {
+			return true
+		}
+	}
+	return false
+}
+
 func diffGroups(p *Plan, dir model.Directory, actualGroups []connector.Group, scope Scope,
 	keyOf map[string]string, willBeActive map[string]bool, keyByTargetID map[string]string, actual map[string]connector.User,
 	ignored map[string]bool) {
@@ -213,11 +236,14 @@ func diffGroups(p *Plan, dir model.Directory, actualGroups []connector.Group, sc
 	want := map[string]map[string]bool{}
 	source := map[string]string{} // target name -> Keycloak path, to report collisions
 	for _, g := range dir.Groups {
-		if !strings.HasPrefix(g.Name, scope.GroupPrefix) {
+		byPrefix := scope.GroupPrefix != "" && strings.HasPrefix(g.Name, scope.GroupPrefix)
+		byAttribute := scope.GroupAttribute != "" && hasAttribute(g, scope.GroupAttribute, scope.GroupAttributeValue)
+		noRule := scope.GroupPrefix == "" && scope.GroupAttribute == ""
+		if !byPrefix && !byAttribute && !noRule {
 			continue
 		}
 		name := g.Name
-		if scope.StripPrefix {
+		if byPrefix && scope.StripPrefix {
 			name = strings.TrimPrefix(name, scope.GroupPrefix)
 		}
 		if name == "" {

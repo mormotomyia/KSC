@@ -143,6 +143,8 @@ func build(t config.Target, httpClient *http.Client) (target, error) {
 		scope.SyncGroups = true
 		scope.GroupPrefix = t.Groups.Prefix
 		scope.StripPrefix = t.Groups.StripPrefix
+		scope.GroupAttribute = t.Groups.Attribute.Name
+		scope.GroupAttributeValue = t.Groups.Attribute.Value
 	}
 	return target{name: t.Name, conn: conn, scope: scope}, nil
 }

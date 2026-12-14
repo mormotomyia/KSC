@@ -31,6 +31,8 @@ type Group struct {
 	Name    string   // group name (not the full path)
 	Path    string   // full path, e.g. /teams/outline-engineering
 	Members []string // Keycloak user IDs of direct members
+	// Attributes are the group's Keycloak attributes (name -> values).
+	Attributes map[string][]string
 }
 
 // Directory is everything KSC reads from the source in one run.

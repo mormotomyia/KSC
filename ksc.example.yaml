@@ -22,6 +22,10 @@ targets:
     groups:
       prefix: outline-               # Keycloak group outline-design ...
       stripPrefix: true              # ... becomes Outline group "design"
+      # Either or both selectors. Groups with this attribute are synced too:
+      # attribute:
+      #   name: outline-sync
+      #   value: "true"              # omit to only require that the attribute exists
 
   # Any SCIM 2.0 service provider.
   - name: some-saas

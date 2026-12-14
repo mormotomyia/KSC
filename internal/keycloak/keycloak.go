@@ -127,15 +127,17 @@ func (r reader) users(ctx context.Context) ([]model.User, error) {
 }
 
 type groupRep struct {
-	ID            string     `json:"id"`
-	Name          string     `json:"name"`
-	Path          string     `json:"path"`
-	SubGroupCount int        `json:"subGroupCount"`
-	SubGroups     []groupRep `json:"subGroups"`
+	ID            string              `json:"id"`
+	Name          string              `json:"name"`
+	Path          string              `json:"path"`
+	Attributes    map[string][]string `json:"attributes"`
+	SubGroupCount int                 `json:"subGroupCount"`
+	SubGroups     []groupRep          `json:"subGroups"`
 }
 
 func (r reader) groups(ctx context.Context) ([]model.Group, error) {
-	top, err := paged[groupRep](ctx, r, "/groups", url.Values{"briefRepresentation": {"true"}})
+	// briefRepresentation=false: brief groups carry no attributes.
+	top, err := paged[groupRep](ctx, r, "/groups", url.Values{"briefRepresentation": {"false"}})
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +150,7 @@ func (r reader) groups(ctx context.Context) ([]model.Group, error) {
 			if err != nil {
 				return err
 			}
-			mg := model.Group{ID: g.ID, Name: g.Name, Path: g.Path}
+			mg := model.Group{ID: g.ID, Name: g.Name, Path: g.Path, Attributes: g.Attributes}
 			for _, m := range members {
 				mg.Members = append(mg.Members, m.ID)
 			}
@@ -159,7 +161,7 @@ func (r reader) groups(ctx context.Context) ([]model.Group, error) {
 			children := g.SubGroups
 			if len(children) == 0 && g.SubGroupCount > 0 {
 				children, err = paged[groupRep](ctx, r, "/groups/"+url.PathEscape(g.ID)+"/children",
-					url.Values{"briefRepresentation": {"true"}})
+					url.Values{"briefRepresentation": {"false"}})
 				if err != nil {
 					return err
 				}

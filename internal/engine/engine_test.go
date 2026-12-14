@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"ksc/internal/connector"
@@ -213,6 +214,35 @@ func TestInSyncTargetProducesNoOps(t *testing.T) {
 
 	if len(p.Ops) != 0 {
 		t.Errorf("want no ops, got %v", p.Ops)
+	}
+}
+
+func TestGroupsSelectedByPrefixOrAttribute(t *testing.T) {
+	ann := kcUser("1", "ann@x.io", true)
+	dir := model.Directory{
+		Users: []model.User{ann},
+		Groups: []model.Group{
+			{ID: "g1", Name: "booking", Members: []string{"1"}, Attributes: map[string][]string{"outline-sync": {"true"}}},
+			{ID: "g2", Name: "team-ops", Members: []string{"1"}},
+			{ID: "g3", Name: "sales", Members: []string{"1"}, Attributes: map[string][]string{"outline-sync": {"no"}}},
+			{ID: "g4", Name: "admins", Members: []string{"1"}},
+		},
+	}
+	f := &fake{}
+	f.users = []connector.User{tUser("t1", "ann@x.io", true, f, ann)}
+
+	_, calls := run(t, dir, f, Scope{SyncGroups: true, GroupPrefix: "team-", GroupAttribute: "outline-sync", GroupAttributeValue: "true"})
+
+	// booking is selected by its attribute, team-ops by its prefix (name kept
+	// because StripPrefix is off). sales has the wrong value, admins neither.
+	var created []string
+	for _, c := range calls {
+		if strings.HasPrefix(c, "CreateGroup ") {
+			created = append(created, strings.Fields(c)[1])
+		}
+	}
+	if want := []string{"booking", "team-ops"}; !reflect.DeepEqual(created, want) {
+		t.Errorf("created groups: got %q want %q", created, want)
 	}
 }
 

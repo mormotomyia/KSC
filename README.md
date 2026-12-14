@@ -35,8 +35,13 @@ There are no events to miss. A failed change is retried on the next run.
 | Disabled in Keycloak, or in Keycloak but outside the scope group | deactivate |
 | Unknown to Keycloak (deleted, or a local account) | leave alone; deactivate only with `users.deactivateMissing: true` |
 | Listed in `users.ignore` | never touched, not even in groups |
-| Keycloak group matches `groups.prefix` | create group in target, sync members exactly |
+| Keycloak group selected by `groups.prefix` or `groups.attribute` | create group in target, sync members exactly |
 | Target group without a matching Keycloak group | leave alone (KSC never deletes groups) |
+
+Groups are selected by `groups.prefix` (name starts with it), by
+`groups.attribute` (the Keycloak group has the attribute, with the value if
+one is given), or by both. With neither set, all groups are selected.
+`stripPrefix` applies only to groups picked by the prefix.
 
 Users are matched by key: email by default (SCIM `userName`, Outline `email`),
 case-insensitive. Group membership uses **direct** members of the Keycloak

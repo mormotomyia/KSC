@@ -61,7 +61,7 @@ func TestReadPagesUsersAndWalksNestedGroups(t *testing.T) {
 	}))
 	// Keycloak >= 23 style: children served separately.
 	mux.HandleFunc("GET /admin/realms/r/groups", auth(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `[{"id":"g1","name":"teams","path":"/teams","subGroupCount":1}]`)
+		fmt.Fprint(w, `[{"id":"g1","name":"teams","path":"/teams","subGroupCount":1,"attributes":{"outline-sync":["true"]}}]`)
 	}))
 	mux.HandleFunc("GET /admin/realms/r/groups/g1/children", auth(func(w http.ResponseWriter, r *http.Request) {
 		// Keycloak < 23 style below this level: subgroups inline.
@@ -94,5 +94,8 @@ func TestReadPagesUsersAndWalksNestedGroups(t *testing.T) {
 	want := []string{"/teams[]", "/teams/wiki-design[u1 u2]", "/teams/wiki-design/wiki-ux[u2]"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("groups\n got: %q\nwant: %q", got, want)
+	}
+	if v := dir.Groups[0].Attributes["outline-sync"]; !reflect.DeepEqual(v, []string{"true"}) {
+		t.Errorf("group attributes not read: %v", dir.Groups[0].Attributes)
 	}
 }

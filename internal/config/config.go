@@ -60,10 +60,20 @@ type UserScope struct {
 }
 
 type GroupScope struct {
-	// Prefix selects Keycloak groups by name prefix. Empty: all groups.
+	// Prefix selects Keycloak groups by name prefix. Empty: no prefix rule.
 	Prefix string `yaml:"prefix"`
 	// StripPrefix removes the prefix in the target: outline-design -> design.
+	// Applies only to groups selected by the prefix.
 	StripPrefix bool `yaml:"stripPrefix"`
+	// Attribute selects Keycloak groups that carry this attribute. Value
+	// empty: the attribute just has to exist. Empty name: no attribute rule.
+	Attribute GroupAttribute `yaml:"attribute"`
+}
+
+// GroupAttribute is a Keycloak group attribute that marks a group for sync.
+type GroupAttribute struct {
+	Name  string `yaml:"name"`
+	Value string `yaml:"value"`
 }
 
 // Load reads and validates the config file.
