@@ -86,7 +86,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha
       # Pull requests only build the image; main and v* tags push it to GHCR.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.event_name != 'pull_request' }}
